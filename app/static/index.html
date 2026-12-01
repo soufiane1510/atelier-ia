@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atelier IA</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+    h1 { font-size: 1.4rem; }
+    #log { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; min-height: 300px; overflow-y: auto; }
+    .msg { margin: 0 0 1rem; white-space: pre-wrap; }
+    .moi { color: #1a56db; }
+    .ia { color: #222; }
+    .err { color: #c81e1e; }
+    form { display: flex; gap: .5rem; margin-top: 1rem; }
+    input { flex: 1; padding: .6rem; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; }
+    button { padding: .6rem 1rem; border: 0; border-radius: 6px; background: #1a56db; color: #fff; font-size: 1rem; cursor: pointer; }
+    button:disabled { background: #999; }
+  </style>
+</head>
+<body>
+  <h1>Atelier IA</h1>
+  <div id="log"></div>
+  <form id="form">
+    <input id="q" placeholder="Pose ta question…" autocomplete="off" required>
+    <button id="send">Envoyer</button>
+  </form>
+
+  <script>
+    const log = document.getElementById("log");
+    const form = document.getElementById("form");
+    const input = document.getElementById("q");
+    const button = document.getElementById("send");
+
+    function add(text, cls) {
+      const p = document.createElement("p");
+      p.className = "msg " + cls;
+      p.textContent = text;
+      log.appendChild(p);
+      log.scrollTop = log.scrollHeight;
+      return p;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const message = input.value.trim();
+      if (!message) return;
+      add("Moi : " + message, "moi");
+      input.value = "";
+      button.disabled = true;
+      const pending = add("IA : …", "ia");
+      try {
+        const res = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || res.statusText);
+        pending.textContent = "IA (" + data.model + ") : " + data.reply;
+      } catch (err) {
+        pending.className = "msg err";
+        pending.textContent = "Erreur : " + err.message;
+      } finally {
+        button.disabled = false;
+        input.focus();
+      }
+    });
+  </script>
+</body>
+</html>
