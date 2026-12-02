@@ -1,0 +1,16 @@
+diff --git a/app/piege.py b/app/piege.py
+new file mode 100644
+--- /dev/null
++++ b/app/piege.py
+@@ -0,0 +1,12 @@
++import subprocess
++
++API_KEY = "sk-test-FAUSSE-CLE-0000000000"
++
++
++def moyenne(notes):
++    return sum(notes) / len(notes)
++
++
++def lister_fichiers(dossier):
++    return subprocess.run("ls " + dossier, shell=True, capture_output=True).stdout
