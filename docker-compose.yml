@@ -1,0 +1,11 @@
+services:
+  api:
+    build: .
+    image: atelier-ia:local
+    # Ollama tourne sous Windows. En mode réseau "host", le conteneur partage le réseau
+    # de WSL, qui (en mode mirrored) voit le localhost de Windows.
+    network_mode: host
+    environment:
+      OLLAMA_URL: ${OLLAMA_URL:-http://localhost:11434}
+      MODEL: ${MODEL:-qwen3.5:4b}
+    restart: unless-stopped

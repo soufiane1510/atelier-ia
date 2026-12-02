@@ -1,0 +1,47 @@
+name: CI
+
+# Se lance sur chaque pull request, et après chaque merge sur main
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  tests:
+    name: Lint + tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Installer les dépendances
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Tests (pytest)
+        run: pytest -v
+
+  docker:
+    name: Build de l'image Docker
+    needs: tests # ne construit l'image que si les tests passent
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Construire l'image
+        run: docker build -t atelier-ia:${{ github.sha }} .
+
+      - name: Vérifier que l'appli démarre et répond
+        run: |
+          docker run -d --name api -p 8000:8000 atelier-ia:${{ github.sha }}
+          for i in $(seq 1 20); do
+            if curl -fs http://localhost:8000/health; then echo " -> OK"; exit 0; fi
+            sleep 1
+          done
+          echo "L'appli n'a pas répondu"; docker logs api; exit 1
