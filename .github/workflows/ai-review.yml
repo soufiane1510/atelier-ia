@@ -27,7 +27,7 @@ jobs:
       - name: Calculer le diff de la PR
         run: |
           git diff "origin/${{ github.base_ref }}...HEAD" \
-            -- . ':(exclude)*.lock' ':(exclude)*.min.js' > /tmp/pr.diff
+            -- . ':(exclude)*.lock' ':(exclude)*.min.js' ':(exclude)tests/fixtures/*' > /tmp/pr.diff
           echo "Taille du diff : $(wc -c < /tmp/pr.diff) caractères"
 
       - name: Revue par qwen3.5:4b (Ollama local)
