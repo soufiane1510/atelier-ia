@@ -1,11 +1,19 @@
 services:
   api:
     build: .
-    image: atelier-ia:local
+    image: atelier-ia:${TAG:-local}
     # Ollama tourne sous Windows. En mode réseau "host", le conteneur partage le réseau
     # de WSL, qui (en mode mirrored) voit le localhost de Windows.
     network_mode: host
     environment:
       OLLAMA_URL: ${OLLAMA_URL:-http://localhost:11434}
-      MODEL: ${MODEL:-qwen3.5:4b}
+      MODEL: ${MODEL:-qwen3.5:2b}
+    # Port configurable : 8000 pour le dev, 8080 pour le staging déployé par la CD
+    command: uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:${PORT:-8000}/health')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
     restart: unless-stopped

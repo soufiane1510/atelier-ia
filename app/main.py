@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 # Réglages modifiables par variables d'environnement (utile pour Docker et la CI)
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
-MODEL = os.getenv("MODEL", "qwen3.5:4b")
+MODEL = os.getenv("MODEL", "qwen3.5:2b")
 TIMEOUT_S = float(os.getenv("OLLAMA_TIMEOUT", "120"))
 
 SYSTEM_PROMPT = (

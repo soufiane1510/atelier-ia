@@ -1,6 +1,7 @@
-name: CI
+name: CI/CD
 
-# Se lance sur chaque pull request, et après chaque merge sur main
+# CI : sur chaque pull request et après chaque merge sur main
+# CD : uniquement après un merge sur main (jamais sur une PR, par sécurité)
 on:
   pull_request:
   push:
@@ -45,3 +46,33 @@ jobs:
             sleep 1
           done
           echo "L'appli n'a pas répondu"; docker logs api; exit 1
+
+  deploy-staging:
+    name: Déploiement staging (atelier)
+    needs: docker
+    # Seulement après un merge sur main, jamais pour une pull request
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, atelier] # le runner installé sur ton PC
+    concurrency: staging # un seul déploiement à la fois
+    env:
+      COMPOSE_PROJECT_NAME: atelier-staging
+      PORT: "8080"
+      MODEL: qwen3.5:2b
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Construire et (re)démarrer l'appli
+        run: docker compose up -d --build --remove-orphans
+
+      - name: Vérifier que le staging répond
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:8080/health; then echo " -> staging OK (version $TAG)"; exit 0; fi
+            sleep 2
+          done
+          echo "Le staging ne répond pas"; docker compose logs --tail 50; exit 1
+
+      - name: Nettoyer les anciennes images
+        if: always()
+        run: docker image prune -f
