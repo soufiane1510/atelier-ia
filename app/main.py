@@ -6,6 +6,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 # Réglages modifiables par variables d'environnement (utile pour Docker et la CI)
@@ -20,7 +21,8 @@ SYSTEM_PROMPT = (
 
 STATIC_DIR = Path(__file__).parent / "static"
 
-app = FastAPI(title="Atelier IA", version="0.1.0")
+app = FastAPI(title="Atelier IA", version="0.2.0")
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 class ChatRequest(BaseModel):

@@ -39,3 +39,9 @@ def test_page_accueil():
     response = client.get("/")
     assert response.status_code == 200
     assert "Atelier IA" in response.text
+
+
+def test_script_markdown_servi():
+    response = client.get("/static/markdown.js")
+    assert response.status_code == 200
+    assert "renderMarkdown" in response.text
