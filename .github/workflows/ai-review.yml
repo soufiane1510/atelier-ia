@@ -1,0 +1,39 @@
+name: Revue IA
+
+# L'IA locale relit chaque pull request et poste un commentaire.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write # pour poster le commentaire
+
+jobs:
+  revue:
+    name: Revue de code par l'IA locale
+    # Sécurité : uniquement pour les PR venant de ce dépôt, jamais d'un fork externe,
+    # car ce job s'exécute sur ton PC.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, atelier]
+    timeout-minutes: 15
+    # Si l'IA échoue, la PR n'est pas bloquée : c'est un avis, pas un contrôle
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # besoin de l'historique pour calculer le diff
+
+      - name: Calculer le diff de la PR
+        run: |
+          git diff "origin/${{ github.base_ref }}...HEAD" \
+            -- . ':(exclude)*.lock' ':(exclude)*.min.js' > /tmp/pr.diff
+          echo "Taille du diff : $(wc -c < /tmp/pr.diff) caractères"
+
+      - name: Revue par qwen3.5:4b (Ollama local)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          DIFF_FILE: /tmp/pr.diff
+          REVIEW_MODEL: qwen3.5:4b
+        run: python3 scripts/ai_review.py
