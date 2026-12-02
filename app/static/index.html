@@ -8,9 +8,15 @@
     body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; color: #222; }
     h1 { font-size: 1.4rem; }
     #log { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; min-height: 300px; overflow-y: auto; }
-    .msg { margin: 0 0 1rem; white-space: pre-wrap; }
-    .moi { color: #1a56db; }
-    .ia { color: #222; }
+    .msg { margin: 0 0 1rem; }
+    .moi { color: #1a56db; white-space: pre-wrap; }
+    .ia { color: #222; line-height: 1.5; }
+    .ia p { margin: .4rem 0; }
+    .ia ul, .ia ol { margin: .4rem 0; padding-left: 1.4rem; }
+    .ia code { background: #f2f2f2; padding: 0 .25rem; border-radius: 4px; }
+    .ia pre { background: #f2f2f2; padding: .6rem; border-radius: 6px; overflow-x: auto; }
+    .ia pre code { padding: 0; }
+    .label { font-size: .8rem; color: #888; }
     .err { color: #c81e1e; }
     form { display: flex; gap: .5rem; margin-top: 1rem; }
     input { flex: 1; padding: .6rem; border: 1px solid #ccc; border-radius: 6px; font-size: 1rem; }
@@ -26,6 +32,7 @@
     <button id="send">Envoyer</button>
   </form>
 
+  <script src="/static/markdown.js"></script>
   <script>
     const log = document.getElementById("log");
     const form = document.getElementById("form");
@@ -33,7 +40,7 @@
     const button = document.getElementById("send");
 
     function add(text, cls) {
-      const p = document.createElement("p");
+      const p = document.createElement("div");
       p.className = "msg " + cls;
       p.textContent = text;
       log.appendChild(p);
@@ -57,7 +64,10 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || res.statusText);
-        pending.textContent = "IA (" + data.model + ") : " + data.reply;
+        // renderMarkdown échappe tout le HTML avant de mettre en forme : innerHTML est sûr ici
+        pending.innerHTML =
+          '<div class="label">IA (' + escapeHtml(data.model) + ")</div>" +
+          renderMarkdown(data.reply);
       } catch (err) {
         pending.className = "msg err";
         pending.textContent = "Erreur : " + err.message;
