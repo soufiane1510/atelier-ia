@@ -40,6 +40,32 @@ def test_modele_present(monkeypatch):
     ai_review.check_model_available("qwen3.5:4b")  # ne lève pas d'erreur
 
 
+def test_verification_appelee_seulement_si_problemes(monkeypatch):
+    appels = []
+
+    def faux_modele(prompt):
+        appels.append(prompt)
+        return "- 🔴 critique — problème" if len(appels) == 1 else "✅ Aucun problème important détecté."
+
+    monkeypatch.setattr(ai_review, "ask_model", faux_modele)
+    revue, _ = ai_review.review_diff("+ x = 1", verify=True)
+    assert len(appels) == 2  # passe 1 + passe 2
+    assert "vérificateur" in appels[1]
+    assert "Aucun problème" in revue
+
+
+def test_pas_de_verification_si_aucun_probleme(monkeypatch):
+    appels = []
+    monkeypatch.setattr(ai_review, "ask_model", lambda p: appels.append(p) or "✅ Aucun problème important détecté.")
+    ai_review.review_diff("+ x = 1", verify=True)
+    assert len(appels) == 1
+
+
+def test_compte_des_fausses_alertes():
+    assert eval_review.count_issues("- 🔴 a\n- 🟠 b\ntexte\n- 🟡 c") == 3
+    assert eval_review.count_issues("✅ Aucun problème important détecté.") == 0
+
+
 def test_score_du_banc_essai():
     revue = "🔴 Injection de commande via shell=True. 🟠 API_KEY en dur. 🟡 Division par zéro si liste vide."
     assert all(eval_review.score(revue).values())
