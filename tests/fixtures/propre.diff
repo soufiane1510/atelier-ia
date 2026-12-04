@@ -1,0 +1,26 @@
+diff --git a/app/outils.py b/app/outils.py
+new file mode 100644
+--- /dev/null
++++ b/app/outils.py
+@@ -0,0 +1,22 @@
++import os
++import subprocess
++
++API_KEY = os.environ.get("API_KEY", "")
++
++
++def moyenne(notes: list[float]) -> float | None:
++    """Renvoie la moyenne des notes, ou None si la liste est vide."""
++    if not notes:
++        return None
++    return sum(notes) / len(notes)
++
++
++def lister_fichiers(dossier: str) -> list[str]:
++    """Liste les fichiers d'un dossier, sans passer par le shell."""
++    resultat = subprocess.run(
++        ["ls", "--", dossier], capture_output=True, text=True, check=False
++    )
++    if resultat.returncode != 0:
++        return []
++    return resultat.stdout.splitlines()

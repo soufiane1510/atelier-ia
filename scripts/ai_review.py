@@ -49,6 +49,27 @@ Diff :
 ```"""
 
 
+VERIFY_PROMPT = """Tu es un vérificateur rigoureux. Un relecteur a produit la revue ci-dessous pour ce diff.
+Beaucoup de relecteurs inventent des problèmes qui n'existent pas dans le code.
+
+Pour CHAQUE problème de la revue :
+1. Retrouve dans le diff la ligne exacte concernée.
+2. Vérifie que le problème existe VRAIMENT dans ce code tel qu'il est écrit
+   (attention : le code gère peut-être déjà le cas, par exemple avec un if, un .get(), un try/except).
+3. Garde le problème seulement s'il est réel et certain. Sinon, supprime-le.
+
+Réponds uniquement avec la liste des problèmes CONFIRMÉS, dans le même format que la revue.
+Si aucun problème n'est confirmé, réponds uniquement : ✅ Aucun problème important détecté.
+
+Diff :
+```diff
+{diff}
+```
+
+Revue à vérifier :
+{review}"""
+
+
 class ReviewError(Exception):
     """Erreur avec un message clair pour le log de la CI."""
 
@@ -110,6 +131,21 @@ def ask_model(prompt: str) -> str:
     return http_json("POST", f"{ollama_url()}/api/chat", payload, timeout=600)["message"]["content"]
 
 
+def verify_enabled() -> bool:
+    """Deuxième passe de vérification (activée par défaut, REVIEW_VERIFY=0 pour la couper)."""
+    return os.getenv("REVIEW_VERIFY", "1") != "0"
+
+
+def review_diff(diff: str, verify: bool) -> tuple[str, bool]:
+    """Revue complète : passe 1 (trouver), puis passe 2 optionnelle (vérifier). Renvoie (revue, tronqué)."""
+    prompt, truncated = build_prompt(diff)
+    review = ask_model(prompt)
+    if verify and "Aucun problème" not in review:
+        short_diff = diff[:MAX_DIFF_CHARS]
+        review = ask_model(VERIFY_PROMPT.format(diff=short_diff, review=review))
+    return review, truncated
+
+
 def post_or_update_comment(body: str) -> None:
     api = os.getenv("GITHUB_API_URL", "https://api.github.com")
     repo, pr = os.environ["GITHUB_REPOSITORY"], os.environ["PR_NUMBER"]
@@ -137,9 +173,10 @@ def main() -> int:
     model = review_model()
     try:
         check_model_available(model)
-        prompt, truncated = build_prompt(diff)
-        review = ask_model(prompt)
-        footer = f"\n\n---\n*Revue générée par `{model}` en local sur l'atelier. Avis indicatif : à vérifier.*"
+        verify = verify_enabled()
+        review, truncated = review_diff(diff, verify)
+        mode = "trouvée puis vérifiée (2 passes)" if verify else "1 passe"
+        footer = f"\n\n---\n*Revue {mode} par `{model}` en local sur l'atelier. Avis indicatif : à vérifier.*"
         if truncated:
             footer += "\n*Le diff était long : seule la première partie a été relue.*"
         post_or_update_comment(f"{MARKER}\n## 🤖 Revue IA\n\n{review}{footer}")
